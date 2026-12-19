@@ -114,6 +114,31 @@ var mxSettings =
 			mxSettings.save();
 		}
 	},
+	/**
+	 * Returns the stored format and settings of the last export
+	 * ({format, values}) or null. The value is unvalidated and must be
+	 * sanitized by the caller (see EditorUi.sanitizeLastExport).
+	 */
+	getLastExport: function()
+	{
+		var value = (mxSettings.settings != null) ?
+			mxSettings.settings.lastExport : null;
+
+		return (value != null && typeof value === 'object' &&
+			!Array.isArray(value)) ? value : null;
+	},
+	/**
+	 * Stores the given format and settings of the last export
+	 * (see EditorUi.storeLastExport).
+	 */
+	setLastExport: function(value)
+	{
+		if (mxSettings.settings != null)
+		{
+			mxSettings.settings.lastExport = value;
+			mxSettings.save();
+		}
+	},
 	getGridColor: function(darkMode)
 	{
 		var result = (darkMode) ? mxSettings.settings.darkGridColor :
@@ -258,6 +283,25 @@ var mxSettings =
 	{
 		mxSettings.settings.formatWidth = formatWidth;
 	},
+	// The width of the right panel in px that the user dragged (panelResize,
+	// see EditorUi.updatePanelResizer in PanelHost.js) or null for the default
+	getPanelWidth: function()
+	{
+		var value = parseInt(mxSettings.settings.panelWidth);
+
+		return (isNaN(value) || value <= 0) ? null : value;
+	},
+	setPanelWidth: function(value)
+	{
+		if (value == null)
+		{
+			delete mxSettings.settings.panelWidth;
+		}
+		else
+		{
+			mxSettings.settings.panelWidth = value;
+		}
+	},
 	getSidebarWidth: function()
 	{
 		return mxSettings.settings.sidebarWidth;
@@ -328,6 +372,93 @@ var mxSettings =
 	setRulerOn: function(value)
 	{
 		mxSettings.settings.isRulerOn = value;
+	},
+	/**
+	 * Pen only of Freehand and Brush (mxFreehand.setPenOnly), off by default.
+	 */
+	isPenOnly: function()
+	{
+		return mxSettings.settings.penOnly == true;
+	},
+	setPenOnly: function(value)
+	{
+		mxSettings.settings.penOnly = value;
+	},
+	/**
+	 * Pen pressure of Brush (mxFreehand.setPenPressure): on if the level of
+	 * Pressure is above 0, off by default.
+	 */
+	isPenPressure: function()
+	{
+		return mxSettings.getPenPressureLevel() > 0;
+	},
+	setPenPressure: function(value)
+	{
+		mxSettings.setPenPressureLevel((value) ? mxSettings.defaultPenPressureLevel : 0);
+	},
+	/**
+	 * The level of Pressure of Brush, 0 (off, the default) to 10; the effect
+	 * of mxFreehand is the level / 10. The switch Pen pressure of before (the
+	 * key penPressure, which stays in sync for older versions) on is the
+	 * recommended level. Where the switch disagrees with the level, an older
+	 * version changed it after the level, so the switch wins.
+	 */
+	defaultPenPressureLevel: 5,
+	maxPenPressureLevel: 10,
+	getPenPressureLevel: function()
+	{
+		var value = mxSettings.settings.penPressureLevel;
+		var on = mxSettings.settings.penPressure == true;
+		value = (typeof value === 'number' && isFinite(value)) ?
+			Math.max(0, Math.min(mxSettings.maxPenPressureLevel, Math.round(value))) : null;
+
+		return (value != null && (value > 0) == on) ? value :
+			((on) ? mxSettings.defaultPenPressureLevel : 0);
+	},
+	setPenPressureLevel: function(value)
+	{
+		value = (typeof value === 'number' && isFinite(value)) ?
+			Math.max(0, Math.min(mxSettings.maxPenPressureLevel, Math.round(value))) : 0;
+		mxSettings.settings.penPressureLevel = value;
+		mxSettings.settings.penPressure = value > 0;
+	},
+	/**
+	 * Hide on start of Draw (FreehandWindow.hideOptions): drawing starts
+	 * without its window, off by default.
+	 */
+	isFreehandHiddenOnStart: function()
+	{
+		return mxSettings.settings.freehandHiddenOnStart == true;
+	},
+	setFreehandHiddenOnStart: function(value)
+	{
+		mxSettings.settings.freehandHiddenOnStart = value;
+	},
+	/**
+	 * Show in toolbar of Draw in Fusion (EditorUi.isSimpleDrawInPill): true
+	 * or false as the user chose it, null for the default of the theme.
+	 */
+	getFreehandInToolbar: function()
+	{
+		var value = mxSettings.settings.freehandInToolbar;
+
+		return (value === true || value === false) ? value : null;
+	},
+	setFreehandInToolbar: function(value)
+	{
+		mxSettings.settings.freehandInToolbar = (value === true || value === false) ? value : null;
+	},
+	// The view of the page overview (PageOverview.js): tiles, list or null
+	// for the default of the theme
+	getPageOverviewView: function()
+	{
+		var value = mxSettings.settings.pageOverviewView;
+
+		return (value == 'tiles' || value == 'list') ? value : null;
+	},
+	setPageOverviewView: function(value)
+	{
+		mxSettings.settings.pageOverviewView = value;
 	},
 	getDraftSaveDelay: function()
 	{
@@ -474,6 +605,14 @@ var mxSettings =
 			if (mxSettings.settings.lastAlert != null)
 			{
 				delete mxSettings.settings.lastAlert;
+			}
+
+			// The choice of the grid button of Fusion, which is gone (the driver,
+			// 11 December 2026): the look of the grid follows the width and the
+			// key gridType (EditorUi.getSimpleGridStyle)
+			if (mxSettings.settings.simpleGridStyle != null)
+			{
+				delete mxSettings.settings.simpleGridStyle;
 			}
 			
 			if (mxSettings.settings.pageFormat == null)

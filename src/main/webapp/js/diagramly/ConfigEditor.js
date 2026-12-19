@@ -38,7 +38,9 @@ DrawioConfigEditor.installCss = function()
  *   darkMode         - apply dark appearance
  *   highContrast     - apply high-contrast appearance
  *   onConfigChanged  - called with the updated config object on every change
- *   isDesktop        - if true, show desktop-only toggles (defaults to Electron UA check)
+ *   isDesktop        - if true, show desktop-only toggles and hide the
+ *                      section AI, keeping its keys (defaults to Electron UA
+ *                      check)
  *   allowedKeys      - if set, only these keys can be edited and everything
  *                      else is hidden and left out of the config (eg. the
  *                      settings an organization sets for its users)
@@ -64,15 +66,16 @@ DrawioConfigEditor.install = function(container, options)
 		(navigator.userAgent.indexOf('Electron') >= 0);
 
 	// The settings of the new look of the Simple theme (the colors of the
-	// Automatic default style) only in its theme (modern), so that the editor
-	// is as before without it
+	// Automatic default style, the look of the grid gridType) only in its
+	// theme (modern), so that the editor is as before without it; a key set
+	// in the theme stays in the configuration
 	var simpleModern = (options.simpleModern != null) ? options.simpleModern :
 		(typeof Editor !== 'undefined' && typeof Editor.isSimpleModern === 'function' &&
 		Editor.isSimpleModern());
 
 	if (!simpleModern)
 	{
-		['#cfg-automaticDefaultStyleColors'].forEach(function(id)
+		['#cfg-automaticDefaultStyleColors', '#cfg-gridType'].forEach(function(id)
 		{
 			var field = container.querySelector(id);
 
@@ -277,6 +280,13 @@ DrawioConfigEditor.install = function(container, options)
 				{
 					buttons[j].setAttribute('title', titles[j]);
 				}
+
+				// Not set has a name of its own (eg. Automatic), as text
+				if (toggle.unset != null && buttons.length > 0)
+				{
+					buttons[0].textContent = resolve(toggle.unset);
+					buttons[0].setAttribute('title', resolve(toggle.unset));
+				}
 			});
 		});
 	}
@@ -292,8 +302,57 @@ DrawioConfigEditor.install = function(container, options)
 			{ key: 'compact' },
 			{ key: 'noAutoFocus' },
 			{ key: 'showSplashOnStart' },
+			{ key: 'newDialog' },
+			{ key: 'startScreen' },
+			{ key: 'openDialog' },
+			{ key: 'editStyleDialog' },
+			{ key: 'editDiagramDialog' },
+			{ key: 'mermaidDialog' },
+			{ key: 'fromTextDialog' },
+			{ key: 'sqlDialog' },
+			{ key: 'plantUmlDialog' },
+			{ key: 'csvDialog' },
+			{ key: 'textareaDialogs' },
+			{ key: 'sourceDialog' },
+			{ key: 'publishLinkDialog' },
+			{ key: 'embedDialog' },
+			{ key: 'renameDialog' },
+			{ key: 'authDialog' },
+			{ key: 'imageDialog' },
+			{ key: 'cropDialog' },
+			{ key: 'linkDialog' },
+			{ key: 'saveDialog' },
+			{ key: 'revisionDialog' },
+			{ key: 'moreShapesDialog' },
+			{ key: 'editShapeDialog' },
+			{ key: 'backgroundDialog' },
+			{ key: 'dataSourcesDialog' },
+			{ key: 'layoutSettingsDialog' },
+			{ key: 'layoutDialogs' },
+			{ key: 'outlineDialog' },
+			{ key: 'shortcutsDialog' },
+			{ key: 'draftDialog' },
+			{ key: 'homeDialog' },
+			{ key: 'textOutlineWindow' },
+			{ key: 'libraryDialog' },
+			{ key: 'pluginsDialog' },
+			{ key: 'configDialog' },
+			{ key: 'languageDialog' },
+			{ key: 'settingsDialog' },
+			{ key: 'propertiesDialog' },
+			{ key: 'styleRulesDialog' },
+			{ key: 'aboutDialog' },
+			{ key: 'geometryDialog' },
+			{ key: 'connectionPointsDialog' },
+			{ key: 'polygonDialog' },
+			{ key: 'colorDialog' },
+			{ key: 'fontDialog' },
+			{ key: 'pageSetupDialog' },
+			{ key: 'editDataDialog' },
+			{ key: 'markupDialog' },
 			{ key: 'updateDefaultStyle' },
 			{ key: 'automaticDefaultStyle', i18n: 'automaticDefaultStyle', simpleModern: true },
+			{ key: 'undoToast' },
 			{ key: 'mathOutputSize' },
 			{ key: 'browserTranslate' }
 		],
@@ -315,6 +374,11 @@ DrawioConfigEditor.install = function(container, options)
 			{ key: 'forceExplore' },
 			{ key: 'springMove' },
 			{ key: 'enableTidy' },
+			{ key: 'enableLayoutPicker' },
+			{ key: 'enableOmnibox' },
+			{ key: 'enableShareMenu' },
+			{ key: 'pageOverview' },
+			{ key: 'smallHelpers' },
 			{ key: 'stopEditingOnEnter' },
 			{ key: 'shiftArrowSelect' },
 			{ key: 'pasteAtMousePointer' },
@@ -323,15 +387,33 @@ DrawioConfigEditor.install = function(container, options)
 			{ key: 'selectParentLayer' },
 			{ key: 'enableInlineToolbar' },
 			{ key: 'enableShapeInlineToolbar' },
+			{ key: 'shapePickerSearch' },
+			{ key: 'enableFormatHints' },
+			{ key: 'namedThemes' },
 			{ key: 'enableWindowDocking' },
 			{ key: 'restoreVisibleWindows' },
+			{ key: 'layersPanel' },
+			{ key: 'tagsPanel' },
+			{ key: 'textOutlinePanel' },
+			{ key: 'generatePanel' },
+			{ key: 'panelResize' },
+			{ key: 'touchSupport' },
+			{ key: 'penDrawing' },
 			{ key: 'showLinkIcons' },
 			{ key: 'showTooltipIcons' },
 			{ key: 'showNoteIcons' },
+			{ key: 'showCommentIcons' },
 			{ key: 'showConnectHandle' },
 			{ key: 'intersectionSelect' },
+			{ key: 'interactiveRubberband' },
 			{ key: 'swimlaneSelectionEnabled' },
-			{ key: 'multiSelectionHandles' }
+			{ key: 'multiSelectionHandles' },
+			{ key: 'canvasAccent' },
+			{ key: 'adaptiveGrid' },
+			{ key: 'fusionCallouts' },
+			// Three states where not set is automatic: the label of the
+			// first button is this resource instead of the dash (unset)
+			{ key: 'fusionPhoneLayout', unset: 'automatic' }
 		],
 		'appearance-toggles': [
 			{ key: 'enableCssDarkMode' },
@@ -343,7 +425,9 @@ DrawioConfigEditor.install = function(container, options)
 		],
 		'sidebar-toggles': [
 			{ key: 'sidebarTitles' },
-			{ key: 'expandLibraries' }
+			{ key: 'expandLibraries' },
+			{ key: 'usedShapes' },
+			{ key: 'librariesButton' }
 		],
 		'library-toggles': [
 			{ key: 'enableCustomLibraries' },
@@ -363,6 +447,10 @@ DrawioConfigEditor.install = function(container, options)
 			{ key: 'embedSvgFonts' },
 			{ key: 'removeImageMetadata' },
 			{ key: 'expandPatternsForPrint' },
+			{ key: 'printPreview' },
+			{ key: 'exportDialog' },
+			{ key: 'shortMenus' },
+			{ key: 'enableLastExport' },
 			{ key: 'experimentalHtmlInCanvasExport', experimental: true }
 		],
 		'advanced-toggles': [
@@ -378,7 +466,8 @@ DrawioConfigEditor.install = function(container, options)
 			{ key: 'useInternalClipboard' }
 		],
 		'ai-toggles': [
-			{ key: 'enableAi' }
+			{ key: 'enableAi' },
+			{ key: 'enableAiClipboard' }
 		],
 		'confluence-cloud-toggles': [
 			{ key: 'simpleViewer' },
@@ -418,6 +507,35 @@ DrawioConfigEditor.install = function(container, options)
 		});
 	}
 
+	// The public build leaves out the features of the work on the theme Fusion
+	// whatever the configuration says (the driver, 22 November 2026: "auf die
+	// bisherigen. fusion theme mit dialogen bleibt in den internen builds"):
+	// their keys have no toggle there (Editor.isFeatureInBuild)
+	if (typeof Editor !== 'undefined' && typeof Editor.isFeatureInBuild === 'function' &&
+		Editor.featureDefaults != null)
+	{
+		var leftOut = {};
+
+		for (var feature in Editor.featureDefaults)
+		{
+			var featureRow = Editor.featureDefaults[feature];
+
+			if (Object.prototype.hasOwnProperty.call(Editor.featureDefaults, feature) &&
+				featureRow != null && featureRow.config != null && !Editor.isFeatureInBuild(feature))
+			{
+				leftOut[featureRow.config] = true;
+			}
+		}
+
+		Object.keys(toggleGroups).forEach(function(containerId)
+		{
+			toggleGroups[containerId] = toggleGroups[containerId].filter(function(toggle)
+			{
+				return !Object.prototype.hasOwnProperty.call(leftOut, toggle.key);
+			});
+		});
+	}
+
 	// ============================================
 	// RENDER TOGGLES
 	// ============================================
@@ -445,7 +563,9 @@ DrawioConfigEditor.install = function(container, options)
 						'<span class="toggle-field__name">' + badge + '</span>' +
 						'<span class="toggle-field__help"><code>' + toggle.key + '</code>' + helpIcon + '</span>' +
 					'</div>' +
-					'<div class="tri-toggle" data-key="' + toggle.key + '">' +
+					// The keys are the constants of toggleGroups, never input
+					'<div class="tri-toggle" data-key="' + toggle.key + '"' +
+						((toggle.unset != null) ? ' data-unset="' + toggle.unset + '"' : '') + '>' +
 						'<button type="button" data-value="unset" class="active--unset" title="Not set (use default)">&#8212;</button>' +
 						'<button type="button" data-value="true" title="Enabled">On</button>' +
 						'<button type="button" data-value="false" title="Disabled">Off</button>' +
@@ -584,6 +704,8 @@ DrawioConfigEditor.install = function(container, options)
 			{ picker: 'cfg-shadowColorPicker', text: 'cfg-shadowColor' },
 			{ picker: 'cfg-defaultGridColorPicker', text: 'cfg-defaultGridColor' },
 			{ picker: 'cfg-defaultDarkGridColorPicker', text: 'cfg-defaultDarkGridColor' },
+			{ picker: 'cfg-rulerFontColorPicker', text: 'cfg-rulerFontColor' },
+			{ picker: 'cfg-rulerDarkFontColorPicker', text: 'cfg-rulerDarkFontColor' },
 			{ picker: 'cfg-defaultPageBackgroundColorPicker', text: 'cfg-defaultPageBackgroundColor' },
 			{ picker: 'cfg-defaultDarkPageBackgroundColorPicker', text: 'cfg-defaultDarkPageBackgroundColor' }
 		];
@@ -1289,7 +1411,7 @@ DrawioConfigEditor.install = function(container, options)
 		if (/^#[0-9A-Fa-f]{6}$/.test(shadowColor)) { q('#cfg-shadowColorPicker').value = shadowColor; }
 
 		['defaultGridColor', 'defaultDarkGridColor', 'defaultPageBackgroundColor',
-			'defaultDarkPageBackgroundColor'].forEach(function(key)
+			'defaultDarkPageBackgroundColor', 'rulerFontColor', 'rulerDarkFontColor'].forEach(function(key)
 		{
 			var color = config[key] || '';
 			if (/^#[0-9A-Fa-f]{6}$/.test(color)) { q('#cfg-' + key + 'Picker').value = color; }
@@ -1571,6 +1693,21 @@ DrawioConfigEditor.install = function(container, options)
 	macroParamPrefixes.forEach(setupMacroParams);
 	setupCurrentStyleButtons();
 	excludeKeys();
+
+	// The section AI is hidden in draw.io Desktop: its header CSP
+	// (connect-src 'self', electron.js of drawio-desktop) blocks every model
+	// and the hosted service, so its keys could only set up a Generate that
+	// fails (David, 7 December 2026). Unlike excludedKeys its keys stay in
+	// the configuration, so Apply keeps the values of the user and of a
+	// company configuration, and the JSON view still shows them
+	if (isDesktop)
+	{
+		qAll('.config-section[data-section="ai"]').forEach(function(el)
+		{
+			el.classList.add('config-excluded');
+		});
+	}
+
 	buildSearchIndex();
 
 	importConfig(options.initialConfig || {});
@@ -1958,6 +2095,15 @@ DrawioConfigEditor.html = [
 	'          <input type="number" id="cfg-gridSteps" data-key="gridSteps" placeholder="e.g. 4" min="1">',
 	'        </div>',
 	'      </div>',
+	'      <div class="field">',
+	'        <label for="cfg-gridType"></label>',
+	'        <select id="cfg-gridType" data-key="gridType">',
+	'          <option value="">- Not set -</option>',
+	'          <option value="dots">dots</option>',
+	'          <option value="lines">lines</option>',
+	'        </select>',
+	'        <p class="field__help"></p>',
+	'      </div>',
 	'      <div class="field-row">',
 	'        <div class="field">',
 	'          <label for="cfg-defaultGridColor"></label>',
@@ -1989,7 +2135,26 @@ DrawioConfigEditor.html = [
 	'          <label for="cfg-foldingIconSize"></label>',
 	'          <input type="number" id="cfg-foldingIconSize" data-key="foldingIconSize" placeholder="9" min="1">',
 	'        </div>',
-	'        <div class="field"></div>',
+	'        <div class="field">',
+	'          <label for="cfg-rulerFontSize"></label>',
+	'          <input type="number" id="cfg-rulerFontSize" data-key="rulerFontSize" placeholder="9" min="1" max="32">',
+	'        </div>',
+	'      </div>',
+	'      <div class="field-row">',
+	'        <div class="field">',
+	'          <label for="cfg-rulerFontColor"></label>',
+	'          <div style="display: flex; gap: 6px; align-items: center;">',
+	'            <input type="color" id="cfg-rulerFontColorPicker" value="#BBBBBB" style="width: 36px; height: 28px; padding: 2px; border: 1px solid var(--color-border); border-radius: var(--radius-sm);">',
+	'            <input type="text" id="cfg-rulerFontColor" data-key="rulerFontColor" placeholder="#BBBBBB" style="flex: 1;">',
+	'          </div>',
+	'        </div>',
+	'        <div class="field">',
+	'          <label for="cfg-rulerDarkFontColor"></label>',
+	'          <div style="display: flex; gap: 6px; align-items: center;">',
+	'            <input type="color" id="cfg-rulerDarkFontColorPicker" value="#BBBBBB" style="width: 36px; height: 28px; padding: 2px; border: 1px solid var(--color-border); border-radius: var(--radius-sm);">',
+	'            <input type="text" id="cfg-rulerDarkFontColor" data-key="rulerDarkFontColor" placeholder="#BBBBBB" style="flex: 1;">',
+	'          </div>',
+	'        </div>',
 	'      </div>',
 	'      <div class="field-row">',
 	'        <div class="field">',
@@ -2128,6 +2293,11 @@ DrawioConfigEditor.html = [
 	'          <label for="cfg-sidebarTitleSize"></label>',
 	'          <input type="number" id="cfg-sidebarTitleSize" data-key="sidebarTitleSize" placeholder="8" min="1">',
 	'        </div>',
+	'      </div>',
+	'      <div class="field">',
+	'        <label for="cfg-usedShapesMax"></label>',
+	'        <input type="number" id="cfg-usedShapesMax" data-key="usedShapesMax" placeholder="40" min="0" step="1">',
+	'        <p class="field__help"></p>',
 	'      </div>',
 	'      <div class="field">',
 	'        <label for="cfg-shapePicker"></label>',
@@ -2377,7 +2547,7 @@ DrawioConfigEditor.html = [
 	'    </div>',
 	'  </div>',
 	'</div>',
-	'<div class="config-section">',
+	'<div class="config-section" data-section="ai">',
 	'  <div class="card">',
 	'    <div class="card__header"><h3 class="card__title" data-i18n="cfgSectionAIConfiguration"></h3></div>',
 	'    <div class="card__body">',

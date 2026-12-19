@@ -1,6 +1,6 @@
-# FlashYun integration
+# SOLOMON integration
 
-Pinned upstream: v32.6.9 (`3e707fd20b6930778d6f6bf6e4d0079b4bce366b`). Branch: `flashyun-native-file-actions`.
+Pinned upstream: v33.0.3 (`a8eacfb7a481caaafceef5ab7dd7453d12bb1c50`). Branch: `solomon`.
 
 `native-file-actions.js` is added. The host Docker build appends it to the
 pinned image's PostConfig.js, after official classes are loaded and before App

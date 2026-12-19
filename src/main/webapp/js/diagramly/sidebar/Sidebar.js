@@ -48,6 +48,16 @@
 	Sidebar.prototype.gcp2 = ['Paths', 'Zones', 'Service Cards', 'Compute', 'API Management', 'Security', 'Data Analytics', 'Data Transfer', 'Cloud AI', 'Internet of Things', 'Databases', 'Storage', 'Management Tools', 'Networking', 'Developer Tools', 'Expanded Product Cards', 'User Device Cards', 'Product Cards', 'General Icons', 'Icons AI and Machine Learning', 'Icons Compute', 'Icons Serverless', 'Icons Data Analytics', 'Icons Operations', 'Icons Networking', 'Icons CI CD', 'Icons Integration Services', 'Icons API Management', 'Icons Internet of Things', 'Icons Databases', 'Icons Storage', 'Icons Security', 'Icons Migration', 'Icons Hybrid and Multi Cloud', 'Icons Open Source Icons'];
 
 	Sidebar.prototype.gcp3 = ['Categories', 'Core Products'];
+	Sidebar.prototype.cloudflare = ['Groups', 'General', 'Elements', 'Connectors', 'Compute', 'Storage', 'Integration', 'AI', 'Media', 'Application Performance', 'Application Security', 'Cloudflare One', 'Network Services', 'Observability', 'Platform', 'Product Icons'];
+
+	/**
+	 * The Cloudflare shapes stay hidden until Cloudflare has given permission
+	 * to use its icons: no palettes, no entry in More Shapes or in the
+	 * configuration of the libraries, nothing in the search. cloudflare=1 in
+	 * the URL shows them. Their stencils stay registered (Editor.js), so
+	 * diagrams that use them still render.
+	 */
+	Sidebar.prototype.cloudflareEnabled = urlParams['cloudflare'] == '1';
 	
 	Sidebar.prototype.gcpicons = ['AI and Machine Learning', 'API Management', 'Compute', 'Data Analytics', 'Databases', 'Developer Tools', 'Expanded Product Card Icons', 'Generic', 'Hybrid and Multi Cloud', 'Security', 'Internet of Things', 'Management Tools', 'Migration', 'Networking', 'Open Source Icons', 'Storage'];
 	
@@ -185,7 +195,13 @@
            	                           {id: 'archimate', libs: ['archimate']},
            	                           {id: 'webicons', libs: ['webicons', 'weblogos']},
            	                           {id: 'sysml', prefix: 'sysml', libs: Sidebar.prototype.sysml}];
-	
+
+	// Hidden until Cloudflare has given permission (see cloudflareEnabled)
+	if (Sidebar.prototype.cloudflareEnabled)
+	{
+		Sidebar.prototype.configuration.push({id: 'cloudflare', prefix: 'cloudflare', libs: Sidebar.prototype.cloudflare});
+	}
+
 	/**
 	 * Removes disabled libraries from search results.
 	 */
@@ -459,6 +475,140 @@
 	};
 	
 	/**
+	 * Returns true if the footer of the shapes shows Libraries instead of More
+	 * Shapes (updateMoreShapes): the feature librariesButton of
+	 * Editor.featureDefaults, on in Simple online first, off in Classic,
+	 * Sketch, Minimal and Atlas. Fusion has the button in the footer of its
+	 * Shapes card (createSimpleLibraries in SimpleShapeLibraries.js), which
+	 * hides More Shapes, so the footer of the other themes is left as it is
+	 * there.
+	 */
+	Sidebar.prototype.isLibrariesButtonShown = function()
+	{
+		return Editor.getFeatureTheme() != 'fusion' && Editor.isFeatureEnabled('librariesButton');
+	};
+
+	/**
+	 * Returns the button Libraries at the bottom of the shapes, the button of
+	 * Fusion in the look of the given skin: the glyph of the libraries, the
+	 * label Libraries and a chevron (Editor.glyphs), which calls the given
+	 * function when it is clicked. The skin has the class names of the button
+	 * (className), of its label (labelClassName) and of its chevron
+	 * (chevronClassName), and createIcon(image, className), which returns the
+	 * element of an icon of the given data URI. Simple shows it instead of
+	 * More Shapes (updateMoreShapes), Fusion in the footer of its Shapes card
+	 * (createSimpleLibraries in SimpleShapeLibraries.js).
+	 */
+	Sidebar.prototype.createLibrariesButton = function(skin, funct)
+	{
+		var btn = document.createElement('button');
+		btn.setAttribute('type', 'button');
+		btn.className = skin.className;
+
+		// Its own tooltip, else it shows the hint of the shapes of the panel
+		// (Kym, 8 December 2026: "it should be Select more or different shape
+		// libraries")
+		btn.setAttribute('title', mxResources.get('librariesHint', null,
+			'Select more or different shape libraries'));
+		btn.appendChild(skin.createIcon(Editor.createGlyphImage(Editor.glyphs.library)));
+
+		var label = document.createElement('span');
+		label.className = skin.labelClassName;
+		mxUtils.write(label, mxResources.get('libraries'));
+		btn.appendChild(label);
+
+		btn.appendChild(skin.createIcon(Editor.createGlyphImage(
+			Editor.glyphs.chevronRight), skin.chevronClassName));
+
+		mxEvent.addListener(btn, 'click', function(evt)
+		{
+			funct(evt);
+			mxEvent.consume(evt);
+		});
+
+		return btn;
+	};
+
+	/**
+	 * Keeps the footer of the shapes to update it (updateMoreShapes).
+	 */
+	var sidebarCreateMoreShapes = Sidebar.prototype.createMoreShapes;
+
+	Sidebar.prototype.createMoreShapes = function()
+	{
+		var div = sidebarCreateMoreShapes.apply(this, arguments);
+		this.moreShapesFooter = div;
+		this.updateMoreShapes();
+
+		return div;
+	};
+
+	/**
+	 * Shows Libraries or More Shapes in the footer of the shapes
+	 * (isLibrariesButtonShown), at the start and after a change of the theme
+	 * without a restart (the listener of currentThemeChanged in EditorUi.init).
+	 * Libraries is created when it is first shown, in the look of the theme:
+	 * a button across the panel below a line (.geLibrariesFooter in
+	 * grapheditor.css) whose glyphs are masks in the color of its text
+	 * (Menus.createShareMenuGlyph). It does what More Shapes does (the action
+	 * shapes): Simple has no list of the libraries in the panel, which
+	 * Libraries shows in Fusion, so it opens the dialog More Shapes.
+	 */
+	Sidebar.prototype.updateMoreShapes = function()
+	{
+		var footer = this.moreShapesFooter;
+		var ui = this.editorUi;
+
+		if (footer != null)
+		{
+			var shown = this.isLibrariesButtonShown();
+
+			if (shown && this.librariesButton == null && ui.menus != null)
+			{
+				this.librariesButton = this.createLibrariesButton({className: 'geBtn geLibrariesBtn',
+					labelClassName: 'geLibrariesBtnLabel', chevronClassName: 'geLibrariesBtnChevron',
+					createIcon: function(image, className)
+					{
+						var glyph = ui.menus.createShareMenuGlyph(image);
+
+						if (className != null)
+						{
+							glyph.classList.add(className);
+						}
+
+						return glyph;
+					}}, function()
+				{
+					var action = ui.actions.get('shapes');
+
+					if (action != null)
+					{
+						action.funct();
+					}
+				});
+
+				// The label and the tooltip follow a change of the language, as
+				// More Shapes
+				var btn = this.librariesButton;
+				var label = btn.querySelector('.geLibrariesBtnLabel');
+
+				ui.addListener('languageChanged', function()
+				{
+					label.textContent = '';
+					mxUtils.write(label, mxResources.get('libraries'));
+					btn.setAttribute('title', mxResources.get('librariesHint', null,
+						'Select more or different shape libraries'));
+				});
+
+				mxEvent.preventDefault(this.librariesButton);
+				footer.appendChild(this.librariesButton);
+			}
+
+			footer.classList.toggle('geLibrariesFooter', shown && this.librariesButton != null);
+		}
+	};
+
+	/**
 	 * Overrides the sidebar init.
 	 */
 	Sidebar.prototype.init = function()
@@ -547,6 +697,7 @@
 								{title: 'Cumulus', id: 'cumulus', image: IMAGE_PATH + '/sidebar-cumulus.png'},
 								{title: 'Citrix', id: 'citrix2', image: IMAGE_PATH + '/sidebar-citrix2.png'},
 								{title: 'Citrix (legacy)', id: 'citrix', image: IMAGE_PATH + '/sidebar-citrix.png'},
+								{title: 'Cloudflare', id: 'cloudflare', image: IMAGE_PATH + '/sidebar-cloudflare.png'},
 								{title: 'Dynamics365', id: 'dynamics365', image: IMAGE_PATH + '/sidebar-dynamics365.png'},
 								{title: 'Google Cloud Platform', id: 'gcp2', image: IMAGE_PATH + '/sidebar-gcp2.png'},
 								{title: 'Google Cloud Platform 2026', id: 'gcp3', image: IMAGE_PATH + '/sidebar-gcp3.png'},
@@ -582,6 +733,17 @@
 								{title: 'Web Icons', id: 'webicons', image: IMAGE_PATH + '/sidebar-webIcons.png'},
 								{title: mxResources.get('signs'), id: 'signs', image: IMAGE_PATH + '/sidebar-signs.png'}]}];
 
+		// Hidden until Cloudflare has given permission (see cloudflareEnabled)
+		if (!this.cloudflareEnabled)
+		{
+			for (var i = 0; i < this.entries.length; i++)
+			{
+				this.entries[i].entries = this.entries[i].entries.filter(function(entry)
+				{
+					return entry.id != 'cloudflare';
+				});
+			}
+		}
 	};
 
 	/**
@@ -612,6 +774,38 @@
 			{
 				if (mxEvent.getSource(evt).nodeName == 'BUTTON')
 				{
+					// Renders what the lazy paths (virtualPalettes, virtualThumbs)
+					// have not rendered yet, so the strip has every entry of the
+					// palette, also the ones that were never scrolled into view
+					if (content.initPaletteFn != null)
+					{
+						if (this.paletteObserver != null)
+						{
+							this.paletteObserver.unobserve(content);
+						}
+
+						content.initPaletteFn();
+					}
+
+					var items = content.querySelectorAll('a.geItem');
+
+					for (var i = 0; i < items.length; i++)
+					{
+						var fn = items[i].renderThumbFn;
+
+						if (fn != null)
+						{
+							items[i].renderThumbFn = null;
+
+							if (this.thumbObserver != null)
+							{
+								this.thumbObserver.unobserve(items[i]);
+							}
+
+							fn();
+						}
+					}
+
 					var svgs = content.getElementsByTagName('svg');
 					var w = 6 * 68 + 2 * 12;
 					var h = Math.ceil(svgs.length / 6) * 68 + 24 + 12;
@@ -1624,6 +1818,13 @@
 		this.addCumulusPalette();
 		this.addCitrix2Palette();
 		this.addCitrixPalette();
+
+		// Hidden until Cloudflare has given permission (see cloudflareEnabled)
+		if (this.cloudflareEnabled)
+		{
+			this.addCloudflarePalette();
+		}
+
 		this.addDynamics365Palette();
 		this.addGCP3Palette();
 		this.addGCP2Palette();
@@ -2183,6 +2384,18 @@
 	};
 
 	/**
+	 * Returns the name of the given icon set for the chips of the search.
+	 * The icon service names its sets by title case of their file names (Ai
+	 * Machine Learning for ai-machine-learning), so the name gets the
+	 * capitals of its acronyms and the lower case of its minor words
+	 * (Editor.fixTitleCase).
+	 */
+	Sidebar.prototype.getIconSetName = function(set)
+	{
+		return Editor.fixTitleCase((set.name != null) ? String(set.name) : '', true);
+	};
+
+	/**
 	 * Renders the chip row above the search results: matching built-in
 	 * libraries first (shown in the sidebar on click), then the matching
 	 * icon sets (installed as custom libraries via the existing plumbing,
@@ -2247,9 +2460,9 @@
 		{
 			(mxUtils.bind(this, function(set)
 			{
-				var chip = this.createSearchResultChip(set.name + ' (' + set.iconCount + ')',
-					mxResources.get('addToLibrary') + ': ' +
-					set.name + ' (' + set.iconCount + ')');
+				var label = this.getIconSetName(set) + ' (' + set.iconCount + ')';
+				var chip = this.createSearchResultChip(label,
+					mxResources.get('addToLibrary') + ': ' + label);
 
 				mxEvent.addListener(chip, 'click', mxUtils.bind(this, function(evt)
 				{

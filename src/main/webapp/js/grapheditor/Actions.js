@@ -135,8 +135,9 @@ Actions.prototype.init = function()
 	this.addAction('editDiagram...', function()
 	{
 		var dlg = new EditDiagramDialog(ui);
-		ui.showDialog(dlg.container, 620, 420, true, false,
-			null, null, null, new mxRectangle(0, 0, 440, 280));
+		var size = ui.layoutEditDiagramDialog(dlg);
+		ui.showDialog(dlg.container, size.width, size.height, true, false,
+			null, null, null, size.minSize, null, size.key);
 		dlg.init();
 	}).isEnabled = isGraphEnabled;
 	this.addAction('pageSetup...', function()
@@ -375,21 +376,28 @@ Actions.prototype.init = function()
 		}
 	}, null, null,  Editor.altKey + '+' + Editor.shiftKey + '+E');
 	
+	// Delete, Delete All and Delete Labels change nothing while the graph is
+	// disabled (eg. a locked diagram), also from a stale button or menu item:
+	// a patch of the file locks it without updating the actions, and a
+	// selection may start during the lock (jgraph/drawio#5865)
 	function deleteCells(includeEdges)
 	{
-		// Cancels interactive operations
-		graph.escape();
-		var select = graph.deleteCells(graph.getDeletableCells(graph.getSelectionCells()), includeEdges);
-		
-		if (select != null)
+		if (graph.isEnabled())
 		{
-			graph.setSelectionCells(select);
+			// Cancels interactive operations
+			graph.escape();
+			var select = graph.deleteCells(graph.getDeletableCells(graph.getSelectionCells()), includeEdges);
+
+			if (select != null)
+			{
+				graph.setSelectionCells(select);
+			}
 		}
 	};
 
 	function deleteLabels()
 	{
-		if (!graph.isSelectionEmpty())
+		if (graph.isEnabled() && !graph.isSelectionEmpty())
 		{
 			graph.getModel().beginUpdate();
 			try
@@ -443,11 +451,13 @@ Actions.prototype.init = function()
 			ui.handleError(e);
 		}
 	}, null, null, Editor.ctrlKey + '+D');
+	// Merge and Unmerge change nothing while the graph is disabled, also from
+	// a stale Table button after a patch that locks the file (jgraph/drawio#5865)
 	this.put('mergeCells', new Action('merge', function()
 	{
 		var ss = ui.getSelectionState();
 
-		if (ss.mergeCell != null)
+		if (graph.isEnabled() && ss.mergeCell != null)
 		{
 			graph.getModel().beginUpdate();
 			try
@@ -465,7 +475,7 @@ Actions.prototype.init = function()
 	{
 		var ss = ui.getSelectionState();
 
-		if (ss.cells.length > 0)
+		if (graph.isEnabled() && ss.cells.length > 0)
 		{
 			graph.getModel().beginUpdate();
 			try
@@ -1163,12 +1173,27 @@ Actions.prototype.init = function()
     	if (state != null)
     	{
     		value = state.style[mxConstants.STYLE_ROTATION] || value;
+
+			// A stored negative angle as the same turn between 0 and 360, and
+			// one that is not a finite number (eg. Infinity) as it is
+			if (isFinite(parseFloat(value)))
+			{
+				value = String(mxUtils.normalizeAngle(parseFloat(value)));
+			}
     	}
 
 		var dlg = new FilenameDialog(ui, value, mxResources.get('apply'), function(newValue)
 		{
-			if (newValue != null && newValue.length > 0)
+			// Only a finite angle is applied (as in Edit Geometry), so that a
+			// rotation that is not one (eg. Infinity of a crafted file, shown as
+			// it is) stays as it is and no other text gets into the style
+			if (newValue != null && isFinite(parseFloat(newValue)))
 			{
+				// Stored between 0 and 360 by setCellRotation, which gets the
+				// value as typed, so that the children of a group are turned
+				// by -30 for -30 as before, not by 330 (see setCellRotation)
+				var stored = mxUtils.normalizeAngle(parseFloat(newValue));
+
 				// Rotates group children as a rigid body (see setCellRotation)
 				var cells = graph.getSelectionCells();
 
@@ -1182,7 +1207,7 @@ Actions.prototype.init = function()
 
 					// Same event as the rotation in the format panel
 					ui.fireEvent(new mxEventObject('styleChanged', 'keys',
-						[mxConstants.STYLE_ROTATION], 'values', [newValue],
+						[mxConstants.STYLE_ROTATION], 'values', [stored],
 						'cells', cells));
 				}
 				finally
@@ -1359,7 +1384,34 @@ Actions.prototype.init = function()
 	});
 	action.setToggleAction(true);
 	action.setSelectedCallback(function() { return Graph.zoomWheel; });
-	
+
+	// The Hand tool where it is offered (EditorUi.isHandToolEnabled, Simple
+	// and Fusion): a drag pans and the mouse changes nothing (see
+	// EditorUi.setPanMode; the app makes Fusion's Read-only of the window,
+	// diagramly/EditorUi.js)
+	action = this.addAction('handTool', function()
+	{
+		ui.setPanMode(!ui.isPanMode());
+	}, null, null, 'H');
+	action.setToggleAction(true);
+	action.setSelectedCallback(function() { return ui.isPanMode(); });
+	action.isEnabled = function() { return ui.isHandToolEnabled(); };
+
+	// Select next to the Hand tool where it is offered: it leaves the Hand
+	// tool and ends drawing, as Select of the tool pill of Fusion and of the
+	// top bar of Simple do, with the key V of other editors (the driver, 25
+	// November 2026: Interact showed H and Select no key; see
+	// EditorUi.createKeyHandler). On while neither the Hand tool nor a tool
+	// of Draw is on.
+	action = this.put('selectTool', new Action('select', function()
+	{
+		ui.setPanMode(false);
+		ui.stopDrawing();
+	}, null, null, 'V'));
+	action.setToggleAction(true);
+	action.setSelectedCallback(function() { return !ui.isPanMode() && !ui.isDrawing(); });
+	action.isEnabled = function() { return ui.isHandToolEnabled(); };
+
 	action = this.addAction('collapseExpand', function()
 	{
 		var change = new ChangePageSetup(ui);
@@ -1782,8 +1834,9 @@ Actions.prototype.init = function()
 					}
 				}
 			}, null, null, 400, 220);
-			this.editorUi.showDialog(dlg.container, 420, 300, true, true, null, null, null,
-				new mxRectangle(0, 0, 300, 200), null, 'editStyle');
+			var size = this.editorUi.layoutEditStyleDialog(dlg, cells);
+			this.editorUi.showDialog(dlg.container, size.width, size.height, true, true, null, null, null,
+				size.minSize, null, size.key);
 			dlg.init();
 		}
 	}), null, null, Editor.ctrlKey + '+E');
@@ -1947,7 +2000,11 @@ Actions.prototype.init = function()
 			}
 		}
 	}, null, null,  Editor.altKey + '+' + Editor.shiftKey + '+R');
-	this.addAction('bundle', function()
+	// Bundle and Unbundle are enabled only for a selection they change, so the
+	// menus and the search show them disabled otherwise (as in Fusion before
+	// they came to every theme, the driver, 19 November 2026): Bundle for two
+	// or more connectors that it ties
+	action = this.addAction('bundle', function()
 	{
 		var tie = graph.bundleEdges(graph.getSelectionCells());
 
@@ -1956,10 +2013,74 @@ Actions.prototype.init = function()
 			graph.setSelectionCell(tie);
 		}
 	});
-	this.addAction('unbundle', function()
+	action.isEnabled = function()
+	{
+		var cells = graph.getSelectionCells();
+		var edges = 0;
+
+		// The connectors that bundleEdges ties (not locked, with a route)
+		for (var i = 0; i < cells.length && edges < 2; i++)
+		{
+			if (graph.canBundleEdge(cells[i]))
+			{
+				edges++;
+			}
+		}
+
+		return Action.prototype.isEnabled.apply(this, arguments) &&
+			graph.isEnabled() && edges > 1;
+	};
+	action = this.addAction('unbundle', function()
 	{
 		graph.unbundleCells(graph.getSelectionCells());
 	});
+	action.isEnabled = function()
+	{
+		return Action.prototype.isEnabled.apply(this, arguments) &&
+			graph.isEnabled() && graph.hasTies(graph.getSelectionCells());
+	};
+	// Selects the connectors of the selected ties, like a double click on a tie
+	action = this.addAction('selectTiedEdges', function()
+	{
+		var cells = graph.getSelectionCells();
+		var seen = new mxDictionary();
+		var result = [];
+
+		for (var i = 0; i < cells.length; i++)
+		{
+			if (graph.isTie(cells[i]))
+			{
+				var members = graph.getTieMembers(cells[i].id);
+
+				for (var j = 0; j < members.length; j++)
+				{
+					if (seen.get(members[j]) == null && graph.view.getState(members[j]) != null)
+					{
+						seen.put(members[j], true);
+						result.push(members[j]);
+					}
+				}
+			}
+		}
+
+		if (result.length > 0)
+		{
+			graph.setSelectionCells(result);
+		}
+	});
+	action.isEnabled = function()
+	{
+		var cells = graph.getSelectionCells();
+		var tie = false;
+
+		for (var i = 0; i < cells.length && !tie; i++)
+		{
+			tie = graph.isTie(cells[i]);
+		}
+
+		return Action.prototype.isEnabled.apply(this, arguments) &&
+			graph.isEnabled() && tie;
+	};
 	this.addAction('resetLabelPositions', function()
 	{
 		var cells = graph.getSelectionCells();
@@ -2246,8 +2367,10 @@ Actions.prototype.init = function()
 				applyClipPath(cell, clipPath, width, height, graph);
 	    	});
 	    	
-	    	ui.showDialog(dlg.container, 380, 390, true, true,
-				null, null, null, new mxRectangle(0, 0, 440, 450));
+	    	// The dialog has its size (its layout can change it)
+	    	ui.showDialog(dlg.container, (dlg.width !== undefined) ? dlg.width : 380,
+				(dlg.height !== undefined) ? dlg.height : 390, true, true, null, null, null,
+				(dlg.minSize !== undefined) ? dlg.minSize : new mxRectangle(0, 0, 440, 450));
 		}
 	}).isEnabled = isGraphEnabled;
 	action = this.addAction('layers', mxUtils.bind(this, function()
