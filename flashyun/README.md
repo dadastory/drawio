@@ -1,6 +1,7 @@
 # SOLOMON integration
 
-Pinned upstream: v33.0.3 (`a8eacfb7a481caaafceef5ab7dd7453d12bb1c50`). Branch: `solomon`.
+The `solomon` branch integrates upstream [v33.0.6](https://github.com/jgraph/drawio/releases/tag/v33.0.6)
+at `d2c1132c3aa9419de52377d4e80412d9f55578e0`.
 
 `native-file-actions.js` is added. The host Docker build appends it to the
 pinned image's PostConfig.js, after official classes are loaded and before App
